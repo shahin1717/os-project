@@ -8,6 +8,10 @@ A print spooler in C on Linux, built in three separately runnable versions:
 - **V2** – two printer threads (POSIX threads) sharing a FIFO of waiting jobs
 - **V3** – cancel a waiting job with `SIGUSR1` + the message queue
 
+## Group
+- Shahin Alakparov
+- Fidan Alizada
+
 ## Sample inputs
 
 `samples/` holds the input files used in the traces, created exactly as in the assignment:
