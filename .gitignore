@@ -1,0 +1,8 @@
+# build outputs
+server
+client
+*.o
+# printed copies
+output/
+# assignment handout (course material, not ours to redistribute)
+*.pdf
