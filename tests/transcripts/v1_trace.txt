@@ -1,0 +1,35 @@
+=== Terminal 2 | Client and shell ===
+# server READY pid=10247
+$ ./client submit ../samples/notes.txt
+ACCEPTED 1
+cmp notes.txt output/job_1.txt: OK
+$ ./client submit ../samples/missing.txt
+REJECTED
+$ ./client submit ../samples/notes.txt
+ACCEPTED 2
+$ ./client submit ../samples/short.txt
+ACCEPTED 3
+job 2 done before job 3 starts: OK
+cmp notes.txt output/job_2.txt: OK
+cmp short.txt output/job_3.txt: OK
+input files unchanged: OK
+server stopped cleanly: OK
+
+=== Terminal 1 | Server ===
+READY pid=10247
+PRINTING 1
+  Copied line 1
+  Copied line 2
+  Copied line 3
+DONE 1
+REJECTED ../samples/missing.txt
+PRINTING 2
+  Copied line 1
+  Copied line 2
+  Copied line 3
+DONE 2
+PRINTING 3
+  Copied line 1
+DONE 3
+Shutting down...
+Server stopped.
