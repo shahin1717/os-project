@@ -1,0 +1,126 @@
+=== Terminal 2 | Client and shell ===
+# server READY pid=10395
+$ ./client submit ../samples/long.txt
+ACCEPTED 1
+$ ./client submit ../samples/short.txt
+ACCEPTED 2
+cmp short.txt output/job_2.txt: OK
+job 2 done while job 1 still printing: OK
+cmp long.txt output/job_1.txt: OK
+DONE 2 logged before DONE 1: OK
+$ for i in $(seq 1 10); do ./client submit short.txt; done
+$ ./client submit ../samples/short.txt
+ACCEPTED 3
+$ ./client submit ../samples/short.txt
+ACCEPTED 4
+$ ./client submit ../samples/short.txt
+ACCEPTED 5
+$ ./client submit ../samples/short.txt
+ACCEPTED 6
+$ ./client submit ../samples/short.txt
+ACCEPTED 7
+$ ./client submit ../samples/short.txt
+ACCEPTED 8
+$ ./client submit ../samples/short.txt
+ACCEPTED 9
+$ ./client submit ../samples/short.txt
+ACCEPTED 10
+$ ./client submit ../samples/short.txt
+ACCEPTED 11
+$ ./client submit ../samples/short.txt
+ACCEPTED 12
+every job 1-12 has exactly one PRINTING and one DONE: checked
+MATCH 3
+MATCH 4
+MATCH 5
+MATCH 6
+MATCH 7
+MATCH 8
+MATCH 9
+MATCH 10
+MATCH 11
+MATCH 12
+both printers were used: OK
+server stopped cleanly: OK
+
+=== Terminal 1 | Server ===
+READY pid=10395
+QUEUED 1 (../samples/long.txt)
+A: PRINTING 1
+A:   Copied line 1 of job 1
+QUEUED 2 (../samples/short.txt)
+B: PRINTING 2
+B:   Copied line 1 of job 2
+A:   Copied line 2 of job 1
+B: DONE 2
+A:   Copied line 3 of job 1
+A:   Copied line 4 of job 1
+A:   Copied line 5 of job 1
+A:   Copied line 6 of job 1
+A:   Copied line 7 of job 1
+A:   Copied line 8 of job 1
+A:   Copied line 9 of job 1
+A:   Copied line 10 of job 1
+A:   Copied line 11 of job 1
+A:   Copied line 12 of job 1
+A:   Copied line 13 of job 1
+A:   Copied line 14 of job 1
+A:   Copied line 15 of job 1
+A:   Copied line 16 of job 1
+A:   Copied line 17 of job 1
+A:   Copied line 18 of job 1
+A:   Copied line 19 of job 1
+A:   Copied line 20 of job 1
+A:   Copied line 21 of job 1
+A:   Copied line 22 of job 1
+A:   Copied line 23 of job 1
+A:   Copied line 24 of job 1
+A:   Copied line 25 of job 1
+A:   Copied line 26 of job 1
+A:   Copied line 27 of job 1
+A:   Copied line 28 of job 1
+A:   Copied line 29 of job 1
+A:   Copied line 30 of job 1
+A: DONE 1
+QUEUED 3 (../samples/short.txt)
+B: PRINTING 3
+B:   Copied line 1 of job 3
+QUEUED 4 (../samples/short.txt)
+A: PRINTING 4
+A:   Copied line 1 of job 4
+QUEUED 5 (../samples/short.txt)
+QUEUED 6 (../samples/short.txt)
+QUEUED 7 (../samples/short.txt)
+QUEUED 8 (../samples/short.txt)
+QUEUED 9 (../samples/short.txt)
+QUEUED 10 (../samples/short.txt)
+QUEUED 11 (../samples/short.txt)
+QUEUED 12 (../samples/short.txt)
+B: DONE 3
+B: PRINTING 5
+B:   Copied line 1 of job 5
+A: DONE 4
+A: PRINTING 6
+A:   Copied line 1 of job 6
+B: DONE 5
+B: PRINTING 7
+B:   Copied line 1 of job 7
+A: DONE 6
+A: PRINTING 8
+A:   Copied line 1 of job 8
+B: DONE 7
+B: PRINTING 9
+B:   Copied line 1 of job 9
+A: DONE 8
+A: PRINTING 10
+A:   Copied line 1 of job 10
+B: DONE 9
+B: PRINTING 11
+B:   Copied line 1 of job 11
+A: DONE 10
+A: PRINTING 12
+A:   Copied line 1 of job 12
+B: DONE 11
+A: DONE 12
+Shutting down (printers finish their current job)...
+Server stopped.
