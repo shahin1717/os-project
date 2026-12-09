@@ -94,6 +94,12 @@ static int print_file(char label, int id, const char *path)
         printf("%c: ERROR job %d: cannot open %s: %s\n", label, id, path, strerror(errno));
         return -1;
     }
+    /* Create output/ if needed: it may have been removed since startup. */
+    if (mkdir("output", 0755) == -1 && errno != EEXIST) {
+        printf("%c: ERROR job %d: cannot create output/: %s\n", label, id, strerror(errno));
+        fclose(in);
+        return -1;
+    }
     FILE *out = fopen(out_path, "w");
     if (out == NULL) {
         printf("%c: ERROR job %d: cannot create %s: %s\n", label, id, out_path, strerror(errno));
@@ -157,8 +163,8 @@ static void *printer(void *arg)
         int id = job->id;
         char path[128];
         strcpy(path, job->path);    /* jobs[] may be reallocated later */
-        printf("%c: PRINTING %d\n", label, id);
         pthread_mutex_unlock(&lock);
+        printf("%c: PRINTING %d\n", label, id);   /* log outside the lock */
 
         /* File I/O and the per-line delay happen outside the lock. */
         int rc = print_file(label, id, path);
@@ -166,8 +172,8 @@ static void *printer(void *arg)
         if (rc == 0) {
             pthread_mutex_lock(&lock);
             jobs[id - 1].state = DONE;
-            printf("%c: DONE %d\n", label, id);
             pthread_mutex_unlock(&lock);
+            printf("%c: DONE %d\n", label, id);
         }
     }
     return NULL;
@@ -219,9 +225,9 @@ static void handle_submit(const Request *req)
         head = n;
     tail = n;
     int id = job->id;
-    printf("QUEUED %d (%s)\n", id, path);
     pthread_cond_signal(&work_ready);   /* wake one sleeping printer */
     pthread_mutex_unlock(&lock);
+    printf("QUEUED %d (%s)\n", id, path);
 
     char text[TEXT_LEN];
     snprintf(text, sizeof text, "ACCEPTED %d", id);

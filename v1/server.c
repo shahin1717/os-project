@@ -72,6 +72,12 @@ static int print_file(const PrintJob *job)
         printf("ERROR job %d: cannot open %s: %s\n", job->id, job->path, strerror(errno));
         return -1;
     }
+    /* Create output/ if needed: it may have been removed since startup. */
+    if (mkdir("output", 0755) == -1 && errno != EEXIST) {
+        printf("ERROR job %d: cannot create output/: %s\n", job->id, strerror(errno));
+        fclose(in);
+        return -1;
+    }
     FILE *out = fopen(out_path, "w");
     if (out == NULL) {
         printf("ERROR job %d: cannot create %s: %s\n", job->id, out_path, strerror(errno));
