@@ -11,7 +11,7 @@ A print spooler in C on Linux, built in three separately runnable versions:
 ## Group
 - Shahin Alakparov
 - Fidan Alizada
-
+- Parviz Bayramli
 ## Sample inputs
 
 `samples/` holds the input files used in the traces, created exactly as in the assignment:
@@ -23,4 +23,25 @@ printf 'Note\n' > samples/short.txt
 printf 'Draft\n' > samples/draft.txt
 ```
 
-Build and run instructions will be added with each version.
+## Version 3 – cancel a waiting job
+
+Build:
+
+```sh
+cd v3
+make            # builds ./server and ./client (gcc, -pthread)
+```
+
+Run (two terminals, both in `v3/`):
+
+```sh
+# Terminal 1
+./server        # 1 s per line (demo); ./server 0 for no delay
+# Terminal 2
+./client submit ../samples/long.txt
+./client status <job-id>
+./client cancel <server-pid> <job-id>
+```
+
+Stop the server with Ctrl+C. Automated trace: `tests/test_v3.sh` (writes
+`tests/transcripts/v3_trace.txt`).
