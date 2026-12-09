@@ -1,0 +1,125 @@
+=== Terminal 2 | Client and shell ===
+# server READY pid=6831
+$ ./client submit ../samples/long.txt
+ACCEPTED 1
+$ ./client submit ../samples/long.txt
+ACCEPTED 2
+$ ./client submit ../samples/draft.txt
+ACCEPTED 3
+$ ./client status 3
+QUEUED
+$ ./client cancel 6831 3
+CANCELLED
+$ ./client cancel 6831 1
+TOO_LATE
+$ ./client status 3
+CANCELLED
+$ ./client cancel 6831 3
+ALREADY_CANCELLED
+$ ./client cancel 6831 99
+NOT_FOUND
+$ ./client status 99
+NOT_FOUND
+$ ./client submit ../samples/missing.txt
+REJECTED
+$ ./client submit ../samples/draft.txt
+ACCEPTED 4
+$ ./client submit ../samples/draft.txt
+ACCEPTED 5
+# kill -STOP server; two clients cancel 4 and 5; kill -CONT server
+cancel 4 -> CANCELLED
+cancel 5 -> CANCELLED
+cmp long.txt output/job_1.txt: OK
+cmp long.txt output/job_2.txt: OK
+no output/job_3.txt: OK
+no output/job_4.txt: OK
+no output/job_5.txt: OK
+job 1: one PRINTING, one DONE: OK
+job 2: one PRINTING, one DONE: OK
+server stopped cleanly: OK
+
+=== Terminal 1 | Server ===
+READY pid=6831
+QUEUED 1 (../samples/long.txt)
+A: PRINTING 1
+A:   Copied line 1 of job 1
+QUEUED 2 (../samples/long.txt)
+B: PRINTING 2
+B:   Copied line 1 of job 2
+QUEUED 3 (../samples/draft.txt)
+SIGUSR1: reading pending CANCEL requests
+CANCEL 3 -> CANCELLED
+SIGUSR1: reading pending CANCEL requests
+CANCEL 1 -> TOO_LATE
+SIGUSR1: reading pending CANCEL requests
+CANCEL 3 -> ALREADY_CANCELLED
+SIGUSR1: reading pending CANCEL requests
+CANCEL 99 -> NOT_FOUND
+REJECTED ../samples/missing.txt
+QUEUED 4 (../samples/draft.txt)
+QUEUED 5 (../samples/draft.txt)
+SIGUSR1: reading pending CANCEL requests
+CANCEL 5 -> CANCELLED
+A:   Copied line 2 of job 1
+CANCEL 4 -> CANCELLED
+B:   Copied line 2 of job 2
+B:   Copied line 3 of job 2
+A:   Copied line 3 of job 1
+A:   Copied line 4 of job 1
+B:   Copied line 4 of job 2
+A:   Copied line 5 of job 1
+B:   Copied line 5 of job 2
+A:   Copied line 6 of job 1
+B:   Copied line 6 of job 2
+B:   Copied line 7 of job 2
+A:   Copied line 7 of job 1
+A:   Copied line 8 of job 1
+B:   Copied line 8 of job 2
+B:   Copied line 9 of job 2
+A:   Copied line 9 of job 1
+B:   Copied line 10 of job 2
+A:   Copied line 10 of job 1
+B:   Copied line 11 of job 2
+A:   Copied line 11 of job 1
+B:   Copied line 12 of job 2
+A:   Copied line 12 of job 1
+B:   Copied line 13 of job 2
+A:   Copied line 13 of job 1
+B:   Copied line 14 of job 2
+A:   Copied line 14 of job 1
+B:   Copied line 15 of job 2
+A:   Copied line 15 of job 1
+B:   Copied line 16 of job 2
+A:   Copied line 16 of job 1
+B:   Copied line 17 of job 2
+A:   Copied line 17 of job 1
+B:   Copied line 18 of job 2
+A:   Copied line 18 of job 1
+B:   Copied line 19 of job 2
+A:   Copied line 19 of job 1
+B:   Copied line 20 of job 2
+A:   Copied line 20 of job 1
+A:   Copied line 21 of job 1
+B:   Copied line 21 of job 2
+A:   Copied line 22 of job 1
+B:   Copied line 22 of job 2
+A:   Copied line 23 of job 1
+B:   Copied line 23 of job 2
+A:   Copied line 24 of job 1
+B:   Copied line 24 of job 2
+A:   Copied line 25 of job 1
+B:   Copied line 25 of job 2
+A:   Copied line 26 of job 1
+B:   Copied line 26 of job 2
+A:   Copied line 27 of job 1
+B:   Copied line 27 of job 2
+A:   Copied line 28 of job 1
+B:   Copied line 28 of job 2
+A:   Copied line 29 of job 1
+B:   Copied line 29 of job 2
+A:   Copied line 30 of job 1
+B:   Copied line 30 of job 2
+A: DONE 1
+B: DONE 2
+Shutting down (printers finish their current job)...
+Server stopped.
