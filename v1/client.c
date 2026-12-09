@@ -1,11 +1,12 @@
 /*
- * client.c - V1 print spooler client.
+ * client.c - print spooler client for V1 and V2 (the same file in both).
  *
  *   ./client submit <path>
  *
  * Sends the path and this client's PID to the server, then waits for the
  * reply whose mtype is this PID: "ACCEPTED <id>" or "REJECTED".
  * The client may exit as soon as it has the receipt; printing goes on.
+ * The queue key comes from common.h, which differs per version.
  */
 #include <errno.h>
 #include <signal.h>
@@ -18,7 +19,7 @@
 
 #include "common.h"
 
-#define REPLY_TIMEOUT 60    /* seconds; V1 answers after the current job */
+#define REPLY_TIMEOUT 60    /* seconds; a V1 receipt can wait behind a print job */
 
 /* SIGALRM only has to interrupt msgrcv(); no SA_RESTART on purpose. */
 static void on_alarm(int sig) { (void)sig; }
