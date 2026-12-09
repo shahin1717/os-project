@@ -1,54 +1,137 @@
-=== Terminal 2 | Client and shell ===
-# server READY pid=10395
-$ ./client submit ../samples/long.txt
-ACCEPTED 1
-$ ./client submit ../samples/short.txt
-ACCEPTED 2
-cmp short.txt output/job_2.txt: OK
-job 2 done while job 1 still printing: OK
-cmp long.txt output/job_1.txt: OK
-DONE 2 logged before DONE 1: OK
-$ for i in $(seq 1 10); do ./client submit short.txt; done
-$ ./client submit ../samples/short.txt
-ACCEPTED 3
-$ ./client submit ../samples/short.txt
-ACCEPTED 4
-$ ./client submit ../samples/short.txt
-ACCEPTED 5
-$ ./client submit ../samples/short.txt
-ACCEPTED 6
-$ ./client submit ../samples/short.txt
-ACCEPTED 7
-$ ./client submit ../samples/short.txt
-ACCEPTED 8
-$ ./client submit ../samples/short.txt
-ACCEPTED 9
-$ ./client submit ../samples/short.txt
-ACCEPTED 10
-$ ./client submit ../samples/short.txt
-ACCEPTED 11
-$ ./client submit ../samples/short.txt
-ACCEPTED 12
-every job 1-12 has exactly one PRINTING and one DONE: checked
-MATCH 3
-MATCH 4
-MATCH 5
-MATCH 6
-MATCH 7
-MATCH 8
-MATCH 9
-MATCH 10
-MATCH 11
-MATCH 12
-both printers were used: OK
-server stopped cleanly: OK
+Version 2 | Two printers share the waiting jobs
+Fresh server, empty output directory, one second per line.
+Commands run in Terminal 2 in the same directory as the server.
 
-=== Terminal 1 | Server ===
-READY pid=10395
-QUEUED 1 (../samples/long.txt)
+---- STEP 01 ----   Both printers are asleep.
+Terminal 1:
+  $ ./server
+  READY pid=31961
+Terminal 2:
+  $ seq 1 30 > long.txt
+  $ printf 'Note\n' > short.txt
+
+---- STEP 02 ----   A printer wakes and takes the long job.
+Terminal 2:
+  $ ./client submit long.txt
+  ACCEPTED 1
+Terminal 1:
+  QUEUED 1 (long.txt)
+  A: PRINTING 1
+
+---- STEP 03 ----   The other printer wakes while the first is busy.
+Terminal 2:
+  $ ./client submit short.txt
+  ACCEPTED 2
+Terminal 1:
+  QUEUED 2 (short.txt)
+  B: PRINTING 2
+
+---- STEP 04 ----   Job 1 is still printing. After DONE 2:
+Terminal 1:
+  B: DONE 2
+Terminal 2:
+  $ cmp short.txt output/job_2.txt && echo MATCH
+  MATCH
+
+---- STEP 05 ----   Both printers block again. After DONE 1:
+Terminal 1:
+  A: DONE 1
+Terminal 2:
+  $ cmp long.txt output/job_1.txt && echo MATCH
+  MATCH
+
+Continue in the same terminals | Ten more jobs
+
+---- STEP 01 ----   Both workers wake as work arrives; each job is claimed once.
+Terminal 2:
+  $ for i in $(seq 1 10); do
+      ./client submit short.txt
+    done
+  ACCEPTED 3
+  ACCEPTED 4
+  ACCEPTED 5
+  ACCEPTED 6
+  ACCEPTED 7
+  ACCEPTED 8
+  ACCEPTED 9
+  ACCEPTED 10
+  ACCEPTED 11
+  ACCEPTED 12
+Terminal 1:
+  QUEUED 3 (short.txt)
+  B: PRINTING 3
+  QUEUED 4 (short.txt)
+  A: PRINTING 4
+  QUEUED 5 (short.txt)
+  QUEUED 6 (short.txt)
+  QUEUED 7 (short.txt)
+  QUEUED 8 (short.txt)
+  QUEUED 9 (short.txt)
+  QUEUED 10 (short.txt)
+  QUEUED 11 (short.txt)
+  QUEUED 12 (short.txt)
+
+---- STEP 02 ----   Wait until all ten IDs have one PRINTING and one DONE event each.
+Terminal 1:
+  B: DONE 3
+  B: PRINTING 5
+  A: DONE 4
+  A: PRINTING 6
+  B: DONE 5
+  B: PRINTING 7
+  A: DONE 6
+  A: PRINTING 8
+  B: DONE 7
+  B: PRINTING 9
+  A: DONE 8
+  A: PRINTING 10
+  B: DONE 9
+  B: PRINTING 11
+  A: DONE 10
+  A: PRINTING 12
+  B: DONE 11
+  A: DONE 12
+Terminal 2:
+  $ for id in $(seq 3 12); do
+      cmp short.txt "output/job_$id.txt" || break
+      echo "MATCH $id"
+    done
+  MATCH 3
+  MATCH 4
+  MATCH 5
+  MATCH 6
+  MATCH 7
+  MATCH 8
+  MATCH 9
+  MATCH 10
+  MATCH 11
+  MATCH 12
+
+---- Stop the server with Ctrl+C ----
+Terminal 1:
+  Shutting down (printers finish their current job)...
+  Server stopped.
+
+==== Automatic checks ====
+OK    output was: ACCEPTED 1
+OK    output was: ACCEPTED 2
+OK    job 2 DONE while job 1 still printing
+OK    output was: MATCH
+OK    output was: MATCH
+OK    the long job was taken first
+OK    the short job finished first
+OK    output was: ACCEPTED 3 | ACCEPTED 4 | ACCEPTED 5 | ACCEPTED 6 | ACCEPTED 7 | ACCEPTED 8 | ACCEPTED 9 | ACCEPTED 10 | ACCEPTED 11 | ACCEPTED 12
+OK    output was: MATCH 3 | MATCH 4 | MATCH 5 | MATCH 6 | MATCH 7 | MATCH 8 | MATCH 9 | MATCH 10 | MATCH 11 | MATCH 12
+OK    jobs 1-12 each have exactly one PRINTING and one DONE event
+OK    both printers did work
+OK    server stopped cleanly after Ctrl+C
+
+==== Complete server log (Terminal 1) ====
+READY pid=31961
+QUEUED 1 (long.txt)
 A: PRINTING 1
 A:   Copied line 1 of job 1
-QUEUED 2 (../samples/short.txt)
+QUEUED 2 (short.txt)
 B: PRINTING 2
 B:   Copied line 1 of job 2
 A:   Copied line 2 of job 1
@@ -82,20 +165,20 @@ A:   Copied line 28 of job 1
 A:   Copied line 29 of job 1
 A:   Copied line 30 of job 1
 A: DONE 1
-QUEUED 3 (../samples/short.txt)
+QUEUED 3 (short.txt)
 B: PRINTING 3
 B:   Copied line 1 of job 3
-QUEUED 4 (../samples/short.txt)
+QUEUED 4 (short.txt)
 A: PRINTING 4
 A:   Copied line 1 of job 4
-QUEUED 5 (../samples/short.txt)
-QUEUED 6 (../samples/short.txt)
-QUEUED 7 (../samples/short.txt)
-QUEUED 8 (../samples/short.txt)
-QUEUED 9 (../samples/short.txt)
-QUEUED 10 (../samples/short.txt)
-QUEUED 11 (../samples/short.txt)
-QUEUED 12 (../samples/short.txt)
+QUEUED 5 (short.txt)
+QUEUED 6 (short.txt)
+QUEUED 7 (short.txt)
+QUEUED 8 (short.txt)
+QUEUED 9 (short.txt)
+QUEUED 10 (short.txt)
+QUEUED 11 (short.txt)
+QUEUED 12 (short.txt)
 B: DONE 3
 B: PRINTING 5
 B:   Copied line 1 of job 5

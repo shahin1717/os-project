@@ -1,97 +1,51 @@
 #!/usr/bin/env bash
-# Replays Trace 1 (Version 1) from the assignment and checks every reply.
-# Extra check: two accepted jobs print in submission order.
-#
-# Usage: tests/test_v1.sh        (takes about 10 s: 1 s per line, as in the demo)
-# Writes the transcript to tests/transcripts/v1_trace.txt
+# Trace 1 from the assignment (Version 1), plus a check of submission order.
+# Usage: tests/test_v1.sh        (about 10 s: one second per line)
+# Writes tests/transcripts/v1_trace.txt
 
-set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-V1="$ROOT/v1"
-SAMPLES="../samples"                        # relative to v1/
-TRANSCRIPT="$ROOT/tests/transcripts/v1_trace.txt"
-SERVER_LOG="$(mktemp)"
-FAILS=0
+source "$ROOT/tests/lib.sh"
+init "$ROOT/v1" "$ROOT/tests/transcripts/v1_trace.txt" \
+     "Version 1 | Trace 1: submit and check a three-line file" yes
 
-cd "$V1" || exit 1
-make -s || exit 1
-rm -rf output
+step 01 "Start the server; open Terminal 2 in the same directory."
+start_server
 
-T2=""
-log() { T2+="$1"$'\n'; echo "$1"; }
+step 02 "Waiting for a request."
+run "printf 'Line 1\nLine 2\nLine 3\n' > notes.txt"
 
-expect() {      # expect "<reply>" <client args...>
-    local want="$1"; shift
-    local got
-    got="$(./client "$@" 2>&1)"
-    log "\$ ./client $*"
-    log "$got"
-    if [[ "$got" != "$want" ]]; then
-        log "  ^ FAIL: expected '$want'"
-        FAILS=$((FAILS + 1))
-    fi
-}
+step 03-04 "Check the path; assign job 1. Send the job number."
+run "./client submit notes.txt"
+expect "ACCEPTED 1"
 
-wait_log() {    # wait (max 60 s) until the server prints the text
-    for _ in $(seq 1 600); do
-        grep -q -- "$1" "$SERVER_LOG" && return 0
-        sleep 0.1
-    done
-    log "  FAIL: server never printed '$1'"
-    FAILS=$((FAILS + 1))
-    return 1
-}
+step 05 "One line is copied each second. Wait for DONE 1 before comparing."
+wait_log "^DONE 1$"
 
-check() {       # check "<description>" <command...>
-    local what="$1"; shift
-    if "$@"; then log "$what: OK"; else log "$what: FAIL"; FAILS=$((FAILS + 1)); fi
-}
+step 06 "Server stays running."
+run "cmp notes.txt output/job_1.txt && echo MATCH"
+expect "MATCH"
 
-# 01 Fresh server, one second per line.
-./server 1 > "$SERVER_LOG" 2>&1 &
-SPID=$!
-wait_log "READY pid=$SPID"
-log "# server READY pid=$SPID"
+step 07 "File missing: reject the request without assigning a job ID."
+run "./client submit missing.txt"
+expect "REJECTED"
 
-# 03-05 Submit the three-line file and wait for DONE 1.
-expect "ACCEPTED 1" submit "$SAMPLES/notes.txt"
-wait_log "^DONE 1"
-
-# 06 Compare the printed copy.
-check "cmp notes.txt output/job_1.txt" cmp -s "$SAMPLES/notes.txt" output/job_1.txt
-
-# 07 Missing file: rejected, no ID used.
-expect "REJECTED" submit "$SAMPLES/missing.txt"
-
-# Extra: two jobs print one after the other, in submission order.
-# (Job 3's receipt waits until job 2 is printed: V1 has one loop.)
-expect "ACCEPTED 2" submit "$SAMPLES/notes.txt"
-expect "ACCEPTED 3" submit "$SAMPLES/short.txt"
-wait_log "^DONE 3"
-check "job 2 done before job 3 starts" \
+step EXTRA "Submission order: job 3 starts only after job 2 is DONE."
+run "printf 'Note\n' > short.txt"
+run "./client submit notes.txt"
+expect "ACCEPTED 2"
+run "./client submit short.txt"
+expect "ACCEPTED 3"
+wait_log "^DONE 3$"
+run "cmp notes.txt output/job_2.txt && echo MATCH"
+expect "MATCH"
+run "cmp short.txt output/job_3.txt && echo MATCH"
+expect "MATCH"
+check "job 2 DONE before job 3 PRINTING" \
     test "$(grep -n '^DONE 2$' "$SERVER_LOG" | cut -d: -f1)" -lt \
          "$(grep -n '^PRINTING 3$' "$SERVER_LOG" | cut -d: -f1)"
-check "cmp notes.txt output/job_2.txt" cmp -s "$SAMPLES/notes.txt" output/job_2.txt
-check "cmp short.txt output/job_3.txt" cmp -s "$SAMPLES/short.txt" output/job_3.txt
-check "input files unchanged" test "$(cat "$SAMPLES/notes.txt")" = "$(printf 'Line 1\nLine 2\nLine 3')"
+check "REJECTED used no ID (accepted IDs are 1, 2, 3)" \
+    test "$(count_log '^PRINTING ')" = 3
+check "input file unchanged" \
+    test "$(cat notes.txt)" = "$(printf 'Line 1\nLine 2\nLine 3')"
 
-kill -INT "$SPID"
-wait "$SPID"
-check "server stopped cleanly" grep -q "Server stopped." "$SERVER_LOG"
-
-{
-    echo "=== Terminal 2 | Client and shell ==="
-    printf '%s' "$T2"
-    echo
-    echo "=== Terminal 1 | Server ==="
-    cat "$SERVER_LOG"
-} > "$TRANSCRIPT"
-rm -f "$SERVER_LOG"
-
-echo
-if [[ $FAILS -eq 0 ]]; then
-    echo "ALL V1 CHECKS PASSED (transcript: tests/transcripts/v1_trace.txt)"
-else
-    echo "$FAILS CHECK(S) FAILED (transcript: tests/transcripts/v1_trace.txt)"
-    exit 1
-fi
+finish V1

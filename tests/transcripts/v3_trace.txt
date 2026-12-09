@@ -1,52 +1,160 @@
-=== Terminal 2 | Client and shell ===
-# server READY pid=6831
-$ ./client submit ../samples/long.txt
-ACCEPTED 1
-$ ./client submit ../samples/long.txt
-ACCEPTED 2
-$ ./client submit ../samples/draft.txt
-ACCEPTED 3
-$ ./client status 3
-QUEUED
-$ ./client cancel 6831 3
-CANCELLED
-$ ./client cancel 6831 1
-TOO_LATE
-$ ./client status 3
-CANCELLED
-$ ./client cancel 6831 3
-ALREADY_CANCELLED
-$ ./client cancel 6831 99
-NOT_FOUND
-$ ./client status 99
-NOT_FOUND
-$ ./client submit ../samples/missing.txt
-REJECTED
-$ ./client submit ../samples/draft.txt
-ACCEPTED 4
-$ ./client submit ../samples/draft.txt
-ACCEPTED 5
-# kill -STOP server; two clients cancel 4 and 5; kill -CONT server
-cancel 4 -> CANCELLED
-cancel 5 -> CANCELLED
-cmp long.txt output/job_1.txt: OK
-cmp long.txt output/job_2.txt: OK
-no output/job_3.txt: OK
-no output/job_4.txt: OK
-no output/job_5.txt: OK
-job 1: one PRINTING, one DONE: OK
-job 2: one PRINTING, one DONE: OK
-server stopped cleanly: OK
+Version 3 | Cancel a waiting job with SIGUSR1
+Fresh server, empty output directory, one second per line.
+Commands run in Terminal 2 in the same directory as the server.
 
-=== Terminal 1 | Server ===
-READY pid=6831
-QUEUED 1 (../samples/long.txt)
+---- STEP 01 ----   Start the server; create the inputs.
+Terminal 1:
+  $ ./server
+  READY pid=32955
+Terminal 2:
+  $ seq 1 30 > long.txt
+  $ printf 'Draft\n' > draft.txt
+
+---- STEP 02 ----   Both printers are busy.
+Terminal 2:
+  $ ./client submit long.txt
+  ACCEPTED 1
+Terminal 1:
+  QUEUED 1 (long.txt)
+  A: PRINTING 1
+Terminal 2:
+  $ ./client submit long.txt
+  ACCEPTED 2
+Terminal 1:
+  QUEUED 2 (long.txt)
+  B: PRINTING 2
+
+---- STEP 03 ----   Job 3 enters the waiting list.
+Terminal 2:
+  $ ./client submit draft.txt
+  ACCEPTED 3
+Terminal 1:
+  QUEUED 3 (draft.txt)
+
+---- STEP 04 ----   Job 3 is still waiting.
+Terminal 2:
+  $ ./client status 3
+  QUEUED
+
+---- STEP 05 ----   Read the CANCEL record; mark job 3 cancelled.
+Terminal 2:
+  $ ./client cancel 32955 3
+  CANCELLED
+Terminal 1:
+  SIGUSR1: reading pending CANCEL requests
+  CANCEL 3 -> CANCELLED
+
+---- STEP 06 ----   Job 1 has already been claimed; keep printing.
+Terminal 2:
+  $ ./client cancel 32955 1
+  TOO_LATE
+Terminal 1:
+  SIGUSR1: reading pending CANCEL requests
+  CANCEL 1 -> TOO_LATE
+
+---- STEP 07 ----   Read the stored state.
+Terminal 2:
+  $ ./client status 3
+  CANCELLED
+
+---- STEP EXTRA-1 ----   The other replies from the table.
+Terminal 2:
+  $ ./client cancel 32955 3
+  ALREADY_CANCELLED
+Terminal 1:
+  SIGUSR1: reading pending CANCEL requests
+  CANCEL 3 -> ALREADY_CANCELLED
+Terminal 2:
+  $ ./client cancel 32955 99
+  NOT_FOUND
+Terminal 1:
+  SIGUSR1: reading pending CANCEL requests
+  CANCEL 99 -> NOT_FOUND
+Terminal 2:
+  $ ./client status 99
+  NOT_FOUND
+  $ ./client submit missing.txt
+  REJECTED
+Terminal 1:
+  REJECTED missing.txt
+
+---- STEP EXTRA-2 ----   Two cancellations, one wake-up: the server is frozen, so both SIGUSR1 merge.
+Terminal 2:
+  $ ./client submit draft.txt
+  ACCEPTED 4
+Terminal 1:
+  QUEUED 4 (draft.txt)
+Terminal 2:
+  $ ./client submit draft.txt
+  ACCEPTED 5
+Terminal 1:
+  QUEUED 5 (draft.txt)
+Terminal 2:
+  $ kill -STOP 32955
+  $ ./client cancel 32955 4 &
+  $ ./client cancel 32955 5 &
+  $ sleep 1; kill -CONT 32955; wait
+  CANCELLED
+  CANCELLED
+Terminal 1:
+  SIGUSR1: reading pending CANCEL requests
+  CANCEL 4 -> CANCELLED
+  CANCEL 5 -> CANCELLED
+
+---- STEP 08 ----   Either job may finish first. After both DONE events:
+Terminal 1:
+  A: DONE 1
+  B: DONE 2
+Terminal 2:
+  $ cmp long.txt output/job_1.txt && echo MATCH
+  MATCH
+  $ cmp long.txt output/job_2.txt && echo MATCH
+  MATCH
+
+---- STEP 09 ----   Job 3 created no output.
+Terminal 2:
+  $ test ! -e output/job_3.txt && \
+      echo "No printed copy"
+  No printed copy
+
+---- Stop the server with Ctrl+C ----
+Terminal 1:
+  Shutting down (printers finish their current job)...
+  Server stopped.
+
+==== Automatic checks ====
+OK    output was: ACCEPTED 1
+OK    output was: ACCEPTED 2
+OK    output was: ACCEPTED 3
+OK    output was: QUEUED
+OK    output was: CANCELLED
+OK    output was: TOO_LATE
+OK    output was: CANCELLED
+OK    output was: ALREADY_CANCELLED
+OK    output was: NOT_FOUND
+OK    output was: NOT_FOUND
+OK    output was: REJECTED
+OK    output was: ACCEPTED 4
+OK    output was: ACCEPTED 5
+OK    output was: CANCELLED | CANCELLED
+OK    one SIGUSR1 wake-up answered both cancellations
+OK    output was: MATCH
+OK    output was: MATCH
+OK    output was: No printed copy
+OK    jobs 4 and 5 created no output
+OK    job 1 has exactly one PRINTING and one DONE event
+OK    job 2 has exactly one PRINTING and one DONE event
+OK    server stopped cleanly after Ctrl+C
+
+==== Complete server log (Terminal 1) ====
+READY pid=32955
+QUEUED 1 (long.txt)
 A: PRINTING 1
 A:   Copied line 1 of job 1
-QUEUED 2 (../samples/long.txt)
+QUEUED 2 (long.txt)
 B: PRINTING 2
 B:   Copied line 1 of job 2
-QUEUED 3 (../samples/draft.txt)
+QUEUED 3 (draft.txt)
 SIGUSR1: reading pending CANCEL requests
 CANCEL 3 -> CANCELLED
 SIGUSR1: reading pending CANCEL requests
@@ -55,26 +163,26 @@ SIGUSR1: reading pending CANCEL requests
 CANCEL 3 -> ALREADY_CANCELLED
 SIGUSR1: reading pending CANCEL requests
 CANCEL 99 -> NOT_FOUND
-REJECTED ../samples/missing.txt
-QUEUED 4 (../samples/draft.txt)
-QUEUED 5 (../samples/draft.txt)
-SIGUSR1: reading pending CANCEL requests
-CANCEL 5 -> CANCELLED
 A:   Copied line 2 of job 1
-CANCEL 4 -> CANCELLED
+REJECTED missing.txt
 B:   Copied line 2 of job 2
+QUEUED 4 (draft.txt)
+QUEUED 5 (draft.txt)
+SIGUSR1: reading pending CANCEL requests
+CANCEL 4 -> CANCELLED
 B:   Copied line 3 of job 2
+CANCEL 5 -> CANCELLED
 A:   Copied line 3 of job 1
-A:   Copied line 4 of job 1
 B:   Copied line 4 of job 2
-A:   Copied line 5 of job 1
+A:   Copied line 4 of job 1
 B:   Copied line 5 of job 2
-A:   Copied line 6 of job 1
+A:   Copied line 5 of job 1
 B:   Copied line 6 of job 2
+A:   Copied line 6 of job 1
 B:   Copied line 7 of job 2
 A:   Copied line 7 of job 1
-A:   Copied line 8 of job 1
 B:   Copied line 8 of job 2
+A:   Copied line 8 of job 1
 B:   Copied line 9 of job 2
 A:   Copied line 9 of job 1
 B:   Copied line 10 of job 2
@@ -93,30 +201,30 @@ B:   Copied line 16 of job 2
 A:   Copied line 16 of job 1
 B:   Copied line 17 of job 2
 A:   Copied line 17 of job 1
-B:   Copied line 18 of job 2
 A:   Copied line 18 of job 1
-B:   Copied line 19 of job 2
+B:   Copied line 18 of job 2
 A:   Copied line 19 of job 1
-B:   Copied line 20 of job 2
+B:   Copied line 19 of job 2
 A:   Copied line 20 of job 1
+B:   Copied line 20 of job 2
 A:   Copied line 21 of job 1
 B:   Copied line 21 of job 2
 A:   Copied line 22 of job 1
 B:   Copied line 22 of job 2
-A:   Copied line 23 of job 1
 B:   Copied line 23 of job 2
+A:   Copied line 23 of job 1
 A:   Copied line 24 of job 1
 B:   Copied line 24 of job 2
 A:   Copied line 25 of job 1
 B:   Copied line 25 of job 2
-A:   Copied line 26 of job 1
 B:   Copied line 26 of job 2
+A:   Copied line 26 of job 1
 A:   Copied line 27 of job 1
 B:   Copied line 27 of job 2
 A:   Copied line 28 of job 1
 B:   Copied line 28 of job 2
-A:   Copied line 29 of job 1
 B:   Copied line 29 of job 2
+A:   Copied line 29 of job 1
 A:   Copied line 30 of job 1
 B:   Copied line 30 of job 2
 A: DONE 1

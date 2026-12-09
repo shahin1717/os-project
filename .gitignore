@@ -6,3 +6,7 @@ client
 output/
 # assignment handout (course material, not ours to redistribute)
 UFAZ_*.pdf
+# inputs the trace tests create in each version folder
+/v[123]/*.txt
+# submission archive
+*.zip

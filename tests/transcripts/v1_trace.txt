@@ -1,28 +1,92 @@
-=== Terminal 2 | Client and shell ===
-# server READY pid=10247
-$ ./client submit ../samples/notes.txt
-ACCEPTED 1
-cmp notes.txt output/job_1.txt: OK
-$ ./client submit ../samples/missing.txt
-REJECTED
-$ ./client submit ../samples/notes.txt
-ACCEPTED 2
-$ ./client submit ../samples/short.txt
-ACCEPTED 3
-job 2 done before job 3 starts: OK
-cmp notes.txt output/job_2.txt: OK
-cmp short.txt output/job_3.txt: OK
-input files unchanged: OK
-server stopped cleanly: OK
+Version 1 | Trace 1: submit and check a three-line file
+Fresh server, empty output directory, one second per line.
+Commands run in Terminal 2 in the same directory as the server.
 
-=== Terminal 1 | Server ===
-READY pid=10247
+---- STEP 01 ----   Start the server; open Terminal 2 in the same directory.
+Terminal 1:
+  $ ./server
+  READY pid=31734
+
+---- STEP 02 ----   Waiting for a request.
+Terminal 2:
+  $ printf 'Line 1\nLine 2\nLine 3\n' > notes.txt
+
+---- STEP 03-04 ----   Check the path; assign job 1. Send the job number.
+Terminal 2:
+  $ ./client submit notes.txt
+  ACCEPTED 1
+Terminal 1:
+  PRINTING 1
+    Copied line 1
+
+---- STEP 05 ----   One line is copied each second. Wait for DONE 1 before comparing.
+Terminal 1:
+    Copied line 2
+    Copied line 3
+  DONE 1
+
+---- STEP 06 ----   Server stays running.
+Terminal 2:
+  $ cmp notes.txt output/job_1.txt && echo MATCH
+  MATCH
+
+---- STEP 07 ----   File missing: reject the request without assigning a job ID.
+Terminal 2:
+  $ ./client submit missing.txt
+  REJECTED
+Terminal 1:
+  REJECTED missing.txt
+
+---- STEP EXTRA ----   Submission order: job 3 starts only after job 2 is DONE.
+Terminal 2:
+  $ printf 'Note\n' > short.txt
+  $ ./client submit notes.txt
+  ACCEPTED 2
+Terminal 1:
+  PRINTING 2
+    Copied line 1
+Terminal 2:
+  $ ./client submit short.txt
+  ACCEPTED 3
+Terminal 1:
+    Copied line 2
+    Copied line 3
+  DONE 2
+  PRINTING 3
+    Copied line 1
+  DONE 3
+Terminal 2:
+  $ cmp notes.txt output/job_2.txt && echo MATCH
+  MATCH
+  $ cmp short.txt output/job_3.txt && echo MATCH
+  MATCH
+
+---- Stop the server with Ctrl+C ----
+Terminal 1:
+  Shutting down...
+  Server stopped.
+
+==== Automatic checks ====
+OK    output was: ACCEPTED 1
+OK    output was: MATCH
+OK    output was: REJECTED
+OK    output was: ACCEPTED 2
+OK    output was: ACCEPTED 3
+OK    output was: MATCH
+OK    output was: MATCH
+OK    job 2 DONE before job 3 PRINTING
+OK    REJECTED used no ID (accepted IDs are 1, 2, 3)
+OK    input file unchanged
+OK    server stopped cleanly after Ctrl+C
+
+==== Complete server log (Terminal 1) ====
+READY pid=31734
 PRINTING 1
   Copied line 1
   Copied line 2
   Copied line 3
 DONE 1
-REJECTED ../samples/missing.txt
+REJECTED missing.txt
 PRINTING 2
   Copied line 1
   Copied line 2
