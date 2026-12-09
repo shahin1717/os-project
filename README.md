@@ -8,10 +8,20 @@ A print spooler in C on Linux, built in three separately runnable versions:
 - **V2** – two printer threads (POSIX threads) sharing a FIFO of waiting jobs
 - **V3** – cancel a waiting job with `SIGUSR1` + the message queue
 
+**Build, run and test: see [HOW_TO_RUN.md](HOW_TO_RUN.md).** Short report: [report.pdf](report.pdf).
+
 ## Group
 - Shahin Alakparov
 - Fidan Alizada
 - Parviz Bayramli
+
+## Report and documentation
+
+- `report.pdf`: the short project report (design, the explanations the assignment
+  asks for, test results, limitations, where each deliverable is)
+- `docs/v1_explained.pdf`, `docs/v2_explained.pdf`, `docs/v3_explained.pdf`: code
+  walkthroughs; the `_short` versions list each technique and why it is used
+
 ## Sample inputs
 
 `samples/` holds the input files used in the traces, created exactly as in the assignment:
@@ -69,3 +79,17 @@ Run (two terminals, both in `v3/`):
 
 Stop the server with Ctrl+C. Automated trace: `tests/test_v3.sh` (writes
 `tests/transcripts/v3_trace.txt`).
+
+## Tests
+
+```sh
+tests/test_v1.sh    # about 10 s
+tests/test_v2.sh    # about 35 s
+tests/test_v3.sh    # about 35 s
+```
+
+Each script follows the matching trace from the assignment step by step, with the same
+commands (it creates `notes.txt`, `long.txt`, ... in the version folder with the trace's
+`printf` and `seq`), checks every reply and output file, and writes a transcript to
+`tests/transcripts/`. The transcript shows each step's Terminal 2 commands next to the
+server lines from Terminal 1, then the list of checks and the complete server log.
